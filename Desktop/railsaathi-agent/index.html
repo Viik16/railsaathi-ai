@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RailSaathi AI - Ticket Confirmation Predictor</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f8fafc;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 720px;
+      margin: 30px auto;
+      background: #1e293b;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      border: 1px solid #334155;
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; color: #38bdf8; }
+    p.subtitle { margin: 0 0 24px; color: #94a3b8; font-size: 14px; }
+    .form-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    input {
+      flex: 1;
+      min-width: 180px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 15px;
+    }
+    button {
+      padding: 12px 22px;
+      border: none;
+      border-radius: 10px;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: bold;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:hover { background: #7dd3fc; }
+    .advice-box {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #0f172a;
+      border-left: 5px solid #38bdf8;
+      font-size: 15px;
+    }
+    .train-card {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .train-name { font-size: 17px; font-weight: bold; color: #f1f5f9; }
+    .train-meta { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .high { background: #166534; color: #bbf7d0; }
+    .medium { background: #854d0e; color: #fef08a; }
+    .low { background: #991b1b; color: #fecaca; }
+    .alt-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #172554;
+      border: 1px solid #1d4ed8;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚆 RailSaathi AI</h1>
+    <p class="subtitle">Multi-Agent LangGraph Workflow + ML Confirmation Chance Predictor</p>
+
+    <div class="form-row">
+      <input type="text" id="source" placeholder="From (e.g. Delhi)" value="Delhi" />
+      <input type="text" id="destination" placeholder="To (e.g. Motihari)" value="Motihari" />
+      <button onclick="checkTicket()">Check Trains & Chance</button>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <script>
+    async function checkTicket() {
+      const source = document.getElementById("source").value.trim();
+      const destination = document.getElementById("destination").value.trim();
+      const resultDiv = document.getElementById("result");
+
+      if (!source || !destination) {
+        resultDiv.innerHTML = `<div class="advice-box">Please enter both Source and Destination.</div>`;
+        return;
+      }
+
+      resultDiv.innerHTML = `<div class="advice-box">AI Agent checking trains & ML probabilities...</div>`;
+
+      try {
+        const res = await fetch("/check-ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source, destination })
+        });
+        const data = await res.json();
+
+        let html = `<div class="advice-box"><strong>AI Agent Advice:</strong> ${data.final_message}</div>`;
+
+        data.trains.forEach(t => {
+          const chance = t.confirmation_chance;
+          const badgeClass = chance >= 75 ? "high" : (chance >= 50 ? "medium" : "low");
+          html += `
+            <div class="train-card">
+              <div>
+                <div class="train-name">${t.train_no} - ${t.name}</div>
+                <div class="train-meta">WL: ${t.wl_number} | Days Left: ${t.days_left} | ${t.status}</div>
+              </div>
+              <div class="badge ${badgeClass}">${chance}% Chance</div>
+            </div>
+          `;
+        });
+
+        if (data.alternatives && data.alternatives.length > 0) {
+          html += `<div class="alt-box"><strong>Smart Backup Options:</strong><ul>`;
+          data.alternatives.forEach(a => {
+            html += `<li><b>${a.name}</b> — ${a.status}</li>`;
+          });
+          html += `</ul></div>`;
+        }
+
+        resultDiv.innerHTML = html;
+      } catch (err) {
+        resultDiv.innerHTML = `<div class="advice-box">Error connecting to server. Make sure uvicorn is running!</div>`;
+      }
+    }
+  </script>
+</body>
+</html>
